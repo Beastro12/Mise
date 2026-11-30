@@ -32,8 +32,6 @@ jobs:
           cache-dependency-path: pact/package-lock.json
       - run: npm ci
       - run: npm run build:spike
-        env:
-          SPIKE_BASE: /mise/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

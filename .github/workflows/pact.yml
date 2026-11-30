@@ -2,6 +2,7 @@ name: Pact
 
 on:
   push:
+    branches: [main, 'claude/**']
     paths: ['pact/**', '.github/workflows/pact.yml']
   pull_request:
     paths: ['pact/**', '.github/workflows/pact.yml']
