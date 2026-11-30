@@ -1,0 +1,48 @@
+name: Pact spike (Pages)
+
+# Prepared, not yet active. The owner must first enable Pages:
+# Settings -> Pages -> Source: GitHub Actions (DECISIONS D-004). Until then the deploy job fails harmlessly.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/pact-habit-tracker-6xqjoj]
+    paths: ['pact/**', '.github/workflows/pact-pages.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pact-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pact
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pact/package-lock.json
+      - run: npm ci
+      - run: npm run build:spike
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pact/dist-spike
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
