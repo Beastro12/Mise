@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Pact is a separate Vite project with its own lint config (pact/eslint.config.js).
+    "pact/**",
   ]),
 ]);
 
