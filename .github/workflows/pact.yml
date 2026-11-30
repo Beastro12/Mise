@@ -1,0 +1,31 @@
+name: Pact
+
+on:
+  push:
+    paths: ['pact/**', '.github/workflows/pact.yml']
+  pull_request:
+    paths: ['pact/**', '.github/workflows/pact.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pact-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: pact
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pact/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npm run gate
