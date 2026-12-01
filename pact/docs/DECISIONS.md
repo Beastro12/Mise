@@ -1,0 +1,56 @@
+# Decisions — Pact
+
+Format: options · choice · reason · reversibility · tag.
+
+## D-001 Where Pact lives — ACCEPTED (P, 30 Nov 2026)
+- Options: (a) `pact/` folder in beastro12/mise; (b) new repo.
+- Choice (provisional): (a).
+- Reason: the session can only push to beastro12/mise, on branch `claude/pact-habit-tracker-6xqjoj` (VER, session config). Creating a new repo needs the owner to ask for it. Pact shares no code with Mise.
+- Cost: Mise root tsconfig/eslint glob `**/*.ts` would pick up `pact/`. Phase 0 adds `pact` to Mise's excludes (two-line change outside `pact/`). Mise CI must ignore `pact/`; Pact gets its own workflow with `paths: pact/**`.
+- Reversibility: high. `git subtree split --prefix=pact` moves it to its own repo with history.
+
+## D-002 UI library: Preact
+- Options: Preact, React.
+- Choice: Preact (with `preact/hooks`, no compat unless a dependency needs it).
+- Reason: smaller bundle for a phone PWA (INF). No library we plan to use requires React.
+- Reversibility: medium. Swap via `preact/compat` alias later is cheap; full rewrite is not needed.
+
+## D-003 Reviewer
+- Codex is not installed in this environment (VER, `which codex` empty, 30 Nov 2026).
+- Choice: reviewer is a fresh `general-purpose` subagent, never the build lead's own agent, with only the diff + brief + CLAUDE.md as context.
+- Reversibility: high.
+
+## D-004 Hosting for spike and app — GitHub Pages ENABLED BY OWNER (P, 30 Nov 2026)
+- Options: (a) GitHub Pages via Actions on beastro12/mise (public repo → free); (b) Cloudflare Pages (needs his Cloudflare account).
+- Choice (provisional): (a). URL would be `https://beastro12.github.io/mise/` with Vite `base: '/mise/'` (INF, standard Pages layout).
+- Needs owner: enable Pages (Settings → Pages → Source: GitHub Actions). Touches his account, so his call.
+- Note: Pages serves the repo publicly; the code is public anyway. No personal data is in the code (INF).
+- Reversibility: high.
+
+## D-005 Phase 5 evening nudge via minimal push sender — OWNER DECIDED (P, 30 Nov 2026)
+- Do not re-ask. Stores only push subscription, reminder time, time zone. Fixed payload "Check-in time".
+- Precondition: Phase 0 spike shows home-screen web push works on his iPhone. If not, park Phase 5 and fall back to a recurring iPhone Reminder.
+- Platform (Cloudflare Worker + KV or other) decided in Phase 5.
+
+## D-006 Pact folder is a self-contained npm project
+- `pact/package.json` with its own lockfile and node_modules. Mise's root `package.json` is untouched.
+- Reason: keeps Mise's Next 16 toolchain and Pact's Vite toolchain from interfering (INF).
+- Reversibility: high.
+
+## D-007 Calorie tracker stays in Mise — OWNER DECIDED (P, 30 Nov 2026)
+- Asked: fold the calorie tracker into Pact? Finding: it was already merged into Mise main (PRs #5, #9) (VER), so no branch conflict exists. It needs a server DB and Oura API, which breaks Pact safety rule 1 (INF).
+- Owner chose: leave it in Mise. No change. Pact branch was brought up to date with main (merge 0bd9b73).
+- Reversibility: high. A local-only "eating" library habit could be added later.
+
+## D-008 Phase 0 toolchain pins (VER, npm registry, 30 Nov 2026)
+- TypeScript pinned to 6.0.3, not 7.x: typescript-eslint 8.72.2 has peer `typescript <6.1.0`.
+- vitest 5.1.0 installed with `--legacy-peer-deps` because of an npm 10.9.9 crash ("edgesOut"). `npm ci` on the lockfile works. Revisit when npm is upgraded.
+- Moderate minimatch advisory (GHSA-g3hv-75wg-m249) in dev-only typescript-eslint deps. Not in the shipped bundle (INF). No `audit fix --force`.
+- Reversibility: high.
+
+## D-009 WebKit for the merge gate
+- The proxy blocked Playwright's WebKit download (VER, 403). Created personal environment "mise" that allows cdn.playwright.dev and playwright.download.prss.microsoft.com. Owner approved via prompt (30 Nov 2026).
+- Reversibility: high (environment settings).
+
+## D-010 Spike base path './'
+- The repo is Beastro12/Mise (capital M), so the Pages URL casing is UNV. Relative base avoids hard-coding it. Reviewer finding 6.

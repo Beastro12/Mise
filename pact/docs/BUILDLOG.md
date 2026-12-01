@@ -1,0 +1,50 @@
+# Build log — Pact
+
+## 30 Nov 2026 — Phase 0 kickoff (orchestrator)
+- Found the folder is not empty: it is the Mise repo (Next 16 app, "aitta"), branch `claude/pact-habit-tracker-6xqjoj`. VER.
+- Provisional: Pact lives in `pact/` (D-001). Asked owner to confirm.
+- Codex not installed; reviewer = fresh general-purpose subagent (D-003). VER.
+- Mise is a public repo with no Pages site yet. VER (GitHub API).
+- Wrote: `pact/CLAUDE.md`, `pact/STATE.md`, `pact/docs/DECISIONS.md`, this log, `pact/docs/briefs/phase-0.md`.
+- No app code written. Waiting for owner to read the plan.
+
+### RESUME POINT
+- Phase: 0, pre-start.
+- Done: state files and Phase 0 brief.
+- Waiting on owner: D-001 (location), D-004 (enable GitHub Pages), read of the plan.
+- Next step: on owner OK, spawn build lead (Sonnet) in a worktree with `docs/briefs/phase-0.md`; then reviewer; then merge gate; then send owner the spike checklist.
+
+## 30 Nov 2026 — Phase 0 started
+- Owner said run the plan (P). `pact/` folder accepted. Calorie tracker stays in Mise (D-007, P).
+- Merged origin/main into the branch (0bd9b73). Calorie tracker was already in main, so there was no conflict.
+- Build lead (Sonnet) spawned in a worktree with docs/briefs/phase-0.md.
+
+### RESUME POINT
+- Phase: 0, build lead running.
+- Waiting on owner: D-004 (enable GitHub Pages).
+- Next step: build lead report → reviewer (fresh agent) → merge gate → owner spike checklist. If the session died mid-run: `git worktree list`, review whatever the worktree holds, don't re-spawn blindly.
+
+## 30 Nov 2026 — Phase 0 merged
+- Build lead: tasks 1–7 done. Reviewer round 1: approve-with-fixes (10 findings). Fixes applied (failing tests first, recorded). Reviewer round 2: approve.
+- Merge gate on merged tree: Pact `npm run gate` exit 0 (typecheck, lint, unit 10/10, app + spike build, static URL check, WebKit E2E 6/6). Mise typecheck 0, lint 0, unit 145/145. VER. Mise `next build` and Mise E2E not run locally (no Mise code changed besides two exclude lines) — CI runs them.
+- Mise lint first failed: it scanned the leftover agent worktree in .claude/worktrees. Cause, not a repo bug. Removed the worktree after merge. Lesson: remove worktrees before running Mise lint in the gate.
+- Open nits (Phase 1): URL check misses runtime-built/wss URLs; offline test may not prove SW cache in WebKit (UNV); Pages deploys without gate; main-app CSP vs Vite dev.
+
+### RESUME POINT
+- Phase: 0 merged on branch. Pages deploy workflow triggers on this push.
+- Waiting on: deploy result; if refused by environment protection, owner allows the branch (Settings → Environments → github-pages). Then owner runs the spike checklist on his iPhone and pastes "Copy results".
+- Next step: send owner spike URL + checklist; record results as VER in STATE.md; then write Phase 1 brief.
+
+## 30 Nov 2026 — first CI runs on b9fa0ab
+- Pact CI (gate, WebKit in Actions): success. VER (run 46518478817).
+- Pact spike (Pages): failed at configure-pages with "Get Pages site failed ... Not Found". VER (run 46518478937). Cause: GitHub has no Pages site for the repo, so Pages is not enabled/saved with source "GitHub Actions" (INF). Not a code bug. Asked owner to recheck the setting, then re-run.
+- Actions warns Node 20 actions are deprecated (checkout@v4, setup-node@v4, configure-pages@v5). Bump in Phase 1 (INF: newer majors exist).
+
+## 1 Dec 2026 — STOP: Pact conflicts with Mise AGENTS.md
+- Mise `AGENTS.md` (on main since f1b2705, 25 Oct 2026) says: "Don't start a different project here, not even in a subfolder. ... stop and ask the owner to create a separate GitHub repository for it, then work there." VER.
+- Missed: the session started on `calorie-tracker` (f0c4740), whose AGENTS.md lacked this rule. Merging main (0bd9b73) brought it in; I didn't re-read AGENTS.md after the merge. Lesson: re-read instruction files after every merge from main.
+- Pact commits exist only on branch `claude/pact-habit-tracker-6xqjoj`. Mise main is untouched. The Pages deploy was not re-run.
+
+### RESUME POINT
+- Phase 0 code done and green, but in the wrong repo. Waiting on owner: a separate repo for Pact.
+- Next step: add the new repo, move `pact/` with history (`git subtree split --prefix=pact`), move the two workflows into it, re-run gate + deploy there. Then this branch can be dropped; Mise main never had Pact.
