@@ -13,8 +13,10 @@ delete process.env.DATABASE_URL;
 
 const blank = { activeKcal: null, basalKcal: null, totalKcal: null, steps: null, weightKg: null, intakeKcal: null };
 
+// File-level, so the database outlives every describe block that uses it.
+afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
 describe("calorie tracker against the database", () => {
-  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   it("stores the profile in settings", async () => {
     expect((await getProfile()).saved).toBe(false);
@@ -55,6 +57,31 @@ describe("calorie tracker against the database", () => {
     // 1650 kcal/day is already under that target, so the plan keeps the usual meals.
     expect(v.plan!.dailyCut).toBe(0);
     expect(v.plan!.days.every((d) => d.kcal === 1650)).toBe(true);
+  });
+});
+
+describe("saveHealthDays in bulk", () => {
+  // Dates from 2000 on: 1200 days stay clear of the Sep/Oct 2026 rows the tests above use.
+  const day = (i: number) => new Date(Date.UTC(2000, 0, 1 + i)).toISOString().slice(0, 10);
+
+  it("saves more days than one INSERT holds, and updates existing ones", async () => {
+    const many = Array.from({ length: 1200 }, (_, i) => ({ day: day(i), ...blank, activeKcal: i, steps: 1000 + i }));
+    expect(await saveHealthDays("apple", many)).toBe(1200);
+    expect(await listHealth(day(0), day(1199))).toHaveLength(1200);
+    await saveHealthDays("apple", [{ day: day(5), ...blank, activeKcal: 999 }]);
+    const [row] = await listHealth(day(5), day(5));
+    expect(row).toMatchObject({ activeKcal: 999, steps: null });
+  });
+
+  it("keeps the last row when a date appears twice, instead of failing", async () => {
+    const n = await saveHealthDays("oura", [
+      { day: day(10), ...blank, totalKcal: 2000 },
+      { day: "not-a-date", ...blank, totalKcal: 1 },
+      { day: day(10), ...blank, totalKcal: 2600 },
+    ]);
+    expect(n).toBe(1);
+    const rows = (await listHealth(day(10), day(10))).filter((r) => r.source === "oura");
+    expect(rows).toMatchObject([{ totalKcal: 2600 }]);
   });
 });
 
