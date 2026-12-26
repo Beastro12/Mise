@@ -206,3 +206,9 @@ S-kaupat's product data still can't be read from a server (D1), and no endpoint 
 - **Logging:** "Log it" and "Ate this" disable while saving, so a double tap can't log twice. "Log it" shows the reason when an entry is rejected and keeps what was typed. The action returns its message because production builds hide thrown errors. Covered by an e2e test.
 - **Health check** (`/api/health`): public visitors get only `ok` (and the setup hint); the details are for the logged-in owner, and raw database errors only go to the server log.
 - Reviewed and left as is: the Apple/Oura fallback when the chosen source has no data for a day (it is shown in each day's detail), and parser edge cases that real exports don't produce (lowercase "cal", ">" inside XML attributes, thousands separators in Oura CSV, ZIP64 without the extra field).
+
+### D44. Health import saved in one query
+`saveHealthDays` wrote one upsert per day, so an import of the last 120 days was 120 sequential database round trips. Measured against PGlite with simulated network latency per query: 2.6 s at 20 ms, 11.0 s at 90 ms (a cross-region Vercel → Supabase hop). It now sends one `INSERT … ON CONFLICT DO UPDATE` per 500 days: 30 ms and 102 ms in the same measurement. Live Vercel/Supabase latency is **unverified**.
+- Rows with the same day are collapsed first, keeping the last one, because Postgres refuses an upsert that touches a row twice in one statement. That is also what the old loop stored.
+- An import is now all-or-nothing per 500 days instead of row by row.
+- Also measured and left alone: the Apple Health parser (234 MB synthetic export in about 0.77 s on the build machine; caching its regular expressions saved about 17 %), the Calories pages (3–5 queries each), and a cold start with `DB_AUTO_MIGRATE=1` (9 queries).

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { MealSlot } from "@/db/schema";
 import { config } from "@/lib/env";
@@ -86,26 +86,51 @@ export async function recentFoods(limit = 150): Promise<Array<{ name: string; po
 
 const intOrNull = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? null : Math.round(n));
 
+/** Rows per INSERT: well under Postgres's 65,535 bind parameters (8 per row). */
+const UPSERT_CHUNK = 500;
+
+/**
+ * One upsert per 500 days instead of one query per day: an import of 120 days was 120
+ * sequential round trips to the database (seconds on Vercel → Supabase), now it is one.
+ */
 export async function saveHealthDays(source: "apple" | "oura", days: DailyHealth[]): Promise<number> {
-  const valid = days.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.day));
-  if (!valid.length) return 0;
+  // Postgres refuses an upsert that touches the same row twice, so keep the last row per day
+  // (what the old one-query-per-day loop ended up storing).
+  const byDay = new Map<string, DailyHealth>();
+  for (const d of days) if (/^\d{4}-\d{2}-\d{2}$/.test(d.day)) byDay.set(d.day, d);
+  if (!byDay.size) return 0;
+  const importedAt = new Date();
+  const rows = [...byDay.values()].map((d) => ({
+    day: d.day,
+    source,
+    activeKcal: intOrNull(d.activeKcal),
+    basalKcal: intOrNull(d.basalKcal),
+    totalKcal: intOrNull(d.totalKcal),
+    steps: intOrNull(d.steps),
+    weightKg: d.weightKg == null || !Number.isFinite(d.weightKg) ? null : d.weightKg,
+    intakeKcal: intOrNull(d.intakeKcal),
+    importedAt,
+  }));
+  const t = schema.healthDays;
   const db = await getDb();
-  for (const d of valid) {
-    const values = {
-      activeKcal: intOrNull(d.activeKcal),
-      basalKcal: intOrNull(d.basalKcal),
-      totalKcal: intOrNull(d.totalKcal),
-      steps: intOrNull(d.steps),
-      weightKg: d.weightKg == null || !Number.isFinite(d.weightKg) ? null : d.weightKg,
-      intakeKcal: intOrNull(d.intakeKcal),
-      importedAt: new Date(),
-    };
+  for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
     await db
-      .insert(schema.healthDays)
-      .values({ day: d.day, source, ...values })
-      .onConflictDoUpdate({ target: [schema.healthDays.day, schema.healthDays.source], set: values });
+      .insert(t)
+      .values(rows.slice(i, i + UPSERT_CHUNK))
+      .onConflictDoUpdate({
+        target: [t.day, t.source],
+        set: {
+          activeKcal: sql`excluded.active_kcal`,
+          basalKcal: sql`excluded.basal_kcal`,
+          totalKcal: sql`excluded.total_kcal`,
+          steps: sql`excluded.steps`,
+          weightKg: sql`excluded.weight_kg`,
+          intakeKcal: sql`excluded.intake_kcal`,
+          importedAt: sql`excluded.imported_at`,
+        },
+      });
   }
-  return valid.length;
+  return rows.length;
 }
 
 export async function listHealth(from: string, to: string): Promise<Array<HealthDay & { intakeKcal: number | null; importedAt: Date }>> {
